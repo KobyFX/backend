@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <pre id="output"></pre>
+  <script>
+    const output = document.getElementById('output');
+    fetch('http://localhost:4000/api/auth/home/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4NDgxN2I0NDIyMmZjYzIwYTMwZjEzNyIsIm5hbWUiOiJ0ZXN0MTAxIiwiZW1haWwiOiJnbG93aW5nYW5kZGV2MTRAZ21haWwuY29tIiwiaWF0IjoxNzQ5NTYzNDk0fQ.CNf4GWC_D6jTKtqo7rdCNVYGG2liuPbkuGoRs5Vc_Bw"
+      },
+      body: JSON.stringify({ question: "I feel overwhelmed lately" })
+    })
+    .then(response => {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      function read() {
+        reader.read().then(({ done, value }) => {
+          if (done) {
+            output.textContent += "\n[Stream ended]";
+            return;
+          }
+          output.textContent += decoder.decode(value, { stream: true });
+          read();
+        });
+      }
+
+      read();
+    });
+  </script>
+</body>
+</html>

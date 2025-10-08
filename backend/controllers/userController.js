@@ -150,28 +150,92 @@ const getHomePreviousChat = asyncHandler(async (req, res) => {
 
 
 
+// const logAndConsultUser = asyncHandler(async (req, res) => {
+//     // try {
+//     //     const user = req.user;
+//     //     const user_id = user._id;
+//     //     // const user = await User.findOne({ user_id: userId });
+//     //     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+//     //     res.setHeader('Transfer-Encoding', 'chunked');
+
+//     //     if (!user) {
+//     //         return "User not found.";
+//     //     }
+//     //     const { question } = req.body;
+//     //     if (!question) throw new Error('Question is required.')
+//     //     // Pass user data and question to OpenAI for personalized advice
+//     //     const data = await GetOPENAIOPINION(user_id, question, (chunk) => {
+//     //         res.write(chunk);
+//     //     });
+//     //     res.end();
+
+//     //     // res.write(chunk);
+//     //     // res.set({
+//     //     //     'Content-Type': 'audio/mpeg',
+//     //     //     'Content-Disposition': 'inline; filename="speech.mp3"'
+//     //     // });
+
+//     //     // return data.pipe(res);
+//     //     return returnResponse(200, 'Logged Successfully', data, res);
+
+//     // } catch (error) {
+//     //     console.error("Error generating consultation:", error);
+//     //     return returnResponse(400, error.message, "", res);
+
+//     //     return "Sorry, there was an issue processing your request.";
+//     // }
+
+
+//      try {
+//         const user = req.user;
+//         if (!user) return res.status(404).send("User not found.");
+
+//         const { question } = req.body;
+//         if (!question) throw new Error("Question is required.");
+
+//         // Set headers for streaming text response
+//         res.setHeader("Content-Type", "text/plain; charset=utf-8");
+//         res.setHeader("Transfer-Encoding", "chunked");
+
+//         // Stream response from OpenAI
+//         await GetOPENAIOPINION(user._id, question, (chunk) => {
+//             res.write(chunk);
+//         });
+
+//         res.end(); // done after streaming completes
+
+//     } catch (err) {
+//         console.error("Error in live stream:", err);
+//         res.write(`\n[Error]: ${err.message}`);
+//         res.end();
+//     }
+// })
+
+
+
 const logAndConsultUser = asyncHandler(async (req, res) => {
     try {
         const user = req.user;
         const user_id = user._id;
-        // const user = await User.findOne({ user_id: userId });
 
-        if (!user) {
-            return "User not found.";
-        }
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Transfer-Encoding', 'chunked');
+
         const { question } = req.body;
-        if (!question) throw new Error('Question is required.')
-        // Pass user data and question to OpenAI for personalized advice
-        const data = await GetOPENAIOPINION(user_id, question)
-        return returnResponse(200, 'Logged Successfully', data, res);
+        if (!question) throw new Error('Question is required.');
+
+        await GetOPENAIOPINION(user_id, question, (chunk) => {
+            res.write(chunk);
+        });
+
+        res.end(); // Close the stream
 
     } catch (error) {
         console.error("Error generating consultation:", error);
         return returnResponse(400, error.message, "", res);
-
-        return "Sorry, there was an issue processing your request.";
     }
-})
+});
+
 
 
 // @desc  change password

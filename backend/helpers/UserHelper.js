@@ -2,6 +2,7 @@ const User = require('../schemas/User');
 const { groq, openaiMessage } = require('../helpers/groqHelper');
 const { searchYouTube } = require('../middleware/common');
 const { GetRecipe } = require('./productHelper');
+const { generateAndPlaySpeech } = require('../helpers/elevenLabsHelper');
 const moment = require('moment-timezone');
 const AiChat = require('../schemas/AiChat');
 // const now = new Date();
@@ -31,47 +32,79 @@ const getProfile = async (user_id) => {
 }
 
 
-const GetOPENAIOPINION = async (user_id, question) => {
-  try {
-    const user = await User.findById(user_id);
-    const chatExsists = await AiChat.findOne({ user_id })
-      .select('chat')
-      .slice('chat', -20);
-    const promptInteraction = `
-          The user has asked: "${question}". 
-          Here is the user's data: ${JSON.stringify(user)}.
-          Here is the user's previous data: ${JSON.stringify(chatExsists && chatExsists != undefined ? chatExsists.chat : " ")}.Return the following answer in JSON object as :{
-                     "emotion": "<one of: sad, regret, anxious, mellow, excited, neutral>",
-                     "reply": "<your assistant reply here>"
-                   }
-        `;
-    const answer = await openaiMessage(promptInteraction, user_id);
-    if (chatExsists) {
-      await AiChat.updateOne({ user_id: user_id }, // Match the document with the given user_id
-        {
-          $push: {
-            "chat": {
-              question,
-              response: answer
-            }
-          }
-        }
-      );
-    }
-    else {
-      await AiChat.create({
-        user_id: user_id, "chat": {
-          question,
-          response: answer,
+// const GetOPENAIOPINION = async (user_id, question,onChunk) => {
+//   try {
+//     const user = await User.findById(user_id);
+//     const chatExsists = await AiChat.findOne({ user_id })
+//       .select('chat')
+//       .slice('chat', -20);
+//     const promptInteraction = `
+//           The user has asked: "${question}". 
+//           Here is the user's data: ${JSON.stringify(user)}.
+//           Here is the user's previous data: ${JSON.stringify(chatExsists && chatExsists != undefined ? chatExsists.chat : " ")}.Return the following answer in JSON object as :{
+//                      "emotion": "<one of: sad, regret, anxious, mellow, excited, neutral>",
+//                      "reply": "<your assistant reply here>"
+//                    }
+//         `;
+//     const answer = await openaiMessage(promptInteraction, user_id,onChunk);
+//     if (chatExsists) {
+//       await AiChat.updateOne({ user_id: user_id }, // Match the document with the given user_id
+//         {
+//           $push: {
+//             "chat": {
+//               question,
+//               response: answer
+//             }
+//           }
+//         }
+//       );
+//     }
+//     else {
+//       await AiChat.create({
+//         user_id: user_id, "chat": {
+//           question,
+//           response: answer,
 
+//         }
+//       })
+//     }
+//     // const speech = await generateAndPlaySpeech(process.env.ELEVENLABSVOICEID, JSON.parse(answer).reply, JSON.parse(answer).emotion);
+//     // const speech = await generateAndPlaySpeech(process.env.ELEVENLABSVOICEID, "I am so sorry to hear such a bad thing is happening to you. Lets take a deep breath and try to calm down and remember this time shall pass too. ", "sad");
+//     return answer;
+//   } catch (error) {
+//     throw new Error(error.message);
+//   }
+// }
+
+
+
+const GetOPENAIOPINION = async (user_id, question, onChunk) => {
+    const user = await User.findById(user_id);
+    const chatHistory = await AiChat.findOne({ user_id }).select('chat').slice('chat', -20);
+
+    const prompt = `
+        The user asked: "${question}".
+        User: ${JSON.stringify(user)}.
+        Previous chats: ${JSON.stringify(chatHistory?.chat || [])}.
+        Respond as JSON:
+        {
+            "emotion": "<sad|excited|neutral|regret|anxious|mellow>",
+            "reply": "<reply>"
         }
-      })
+    `;
+
+    const reply = await openaiMessage(prompt, user_id, onChunk);
+
+    const newEntry = { question, response: reply };
+
+    if (chatHistory) {
+        await AiChat.updateOne({ user_id }, { $push: { chat: newEntry } });
+    } else {
+        await AiChat.create({ user_id, chat: [newEntry] });
     }
-    return answer;
-  } catch (error) {
-    throw new Error(error.message);
-  }
-}
+
+    return reply;
+};
 
 
 // const detectQuery = async (question, user_id) => {
